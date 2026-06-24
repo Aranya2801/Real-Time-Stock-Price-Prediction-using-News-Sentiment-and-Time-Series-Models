@@ -350,6 +350,6 @@ MIT License — see [LICENSE](LICENSE)
 
 [⭐ Star this repo](https://github.com/Aranya2801/quant-ai-platform) · [🐛 Report Bug](https://github.com/Aranya2801/quant-ai-platform/issues) · [💡 Request Feature](https://github.com/Aranya2801/quant-ai-platform/issues)
 
-*Built by [Aranya Ghosh](https://aranyaghosh.org) · Incoming MS-MITA @ Rutgers Business School*
+*Built by [Aranya Ghosh](https://aranyaghosh.org) *
 
 </div>
