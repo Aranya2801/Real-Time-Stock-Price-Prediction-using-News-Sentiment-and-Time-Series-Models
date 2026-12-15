@@ -1,355 +1,248 @@
-<div align="center">
+# Real-time stock price prediction using news sentiment and time-series models
 
-<img src="banner.svg" alt="QuantAI Platform Banner" width="100%"/>
+Does the tone of today's headlines help predict tomorrow's stock return, once you are careful about timing and test the result properly?
 
-# QuantAI — Real-Time Stock Price Prediction Platform
+This repo is my attempt to answer that without fooling myself. It has a leak-free pipeline from raw headlines to daily features, six forecasting models (from a zero forecast up to an LSTM), each run with and without sentiment, walk-forward evaluation with the statistical tests the forecasting literature uses, a cost-aware backtest, and an online predictor with a small HTTP API that produces the same numbers live as in the backtest.
 
-### AI-Powered Quantitative Intelligence · News Sentiment · Time-Series Forecasting
+The experiments run on a simulated market where I set exactly how much the news is worth. That sounds like a step back from real data, but it is the only way to check whether a method finds an effect that is there and ignores one that isn't. Everything also runs on real prices and headlines (see [Running on real data](#running-on-real-data)).
 
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.1+-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org)
-[![Next.js 14](https://img.shields.io/badge/Next.js-14+-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docker.com)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
-[![MLflow](https://img.shields.io/badge/MLflow-Tracking-0194E2?style=for-the-badge&logo=mlflow&logoColor=white)](https://mlflow.org)
-[![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/features/actions)
+## Findings
 
-<br/>
+1. Getting the timestamp wrong is worth more than any model. If headlines are matched to the return of the same calendar day (the setup used by the popular Kaggle DJIA-news dataset and many notebooks built on it), a ridge regression scores a 64.6% directional hit rate and a net Sharpe ratio of 7.9 on a market where news has no predictive power at all. With correct timing the same model is at 49.6%.
+2. When the effect is real, the gain is small but measurable. With a planted effect of b = 0.08, adding sentiment improved every model family over its price-only version (Clark-West p < 0.001 for ridge, gradient boosting and the LSTM). Only one model beat the plain zero forecast in squared error: ridge on sentiment features alone, with an out-of-sample R² of 0.33%.
+3. More model was worse. The LSTM and gradient boosting did worse than ridge on the same features. Price-only models lost to the zero forecast, because in this market past prices carry no signal and the models fit noise.
+4. Costs take about half. At 5 bp per unit of turnover, the best strategy's Sharpe drops from 1.36 gross to 0.72 net.
+5. The standard test over-rejects here. With no effect (and GARCH volatility with Student-t shocks), the Clark-West test at the 5% level rejected in 9 to 17% of simulated markets for test periods of 2 to 8 years. A single p = 0.04 from one backtest is weaker evidence than it looks.
+6. You need years of data. After correcting for that size distortion, detecting b = 0.05 (an R² of about 0.25%) at least half the time takes about 8 years of daily data on four stocks.
 
-> **An institutional-grade, research-level quantitative AI platform** that fuses real-time market data, financial news sentiment (FinBERT/RoBERTa), and a deep learning ensemble (LSTM · BiLSTM · GRU · Transformer · TFT · N-BEATS) to generate buy/sell/hold signals with SHAP-based explainability, full backtesting, and risk analytics — all wrapped in a Bloomberg-inspired Next.js dashboard.
+## How it works
 
-[Live Demo](https://quantai-demo.vercel.app) · [API Docs](https://api.quantai.io/docs) · [Architecture](#-architecture) · [Quick Start](#-quick-start) · [Research Paper](research/paper/quantai_paper.pdf)
-
-</div>
-
----
-
-## 📑 Table of Contents
-
-- [Overview](#-overview)
-- [Architecture](#-architecture)
-- [Features](#-features)
-- [Tech Stack](#-tech-stack)
-- [Quick Start](#-quick-start)
-- [Data Sources](#-data-sources)
-- [ML Models](#-ml-models)
-- [API Reference](#-api-reference)
-- [Backtesting](#-backtesting)
-- [Risk Analytics](#-risk-analytics)
-- [Dashboard](#-dashboard)
-- [MLOps](#-mlops)
-- [Deployment](#-deployment)
-- [Research](#-research)
-- [Benchmarks](#-benchmarks)
-- [Roadmap](#-roadmap)
-
----
-
-## 🔭 Overview
-
-QuantAI is a **research-grade, production-hardened** quantitative intelligence platform solving the multi-modal financial forecasting problem. The system uniquely combines:
-
-| Modality | Source | Model | Signal |
-|----------|--------|-------|--------|
-| Price Time-Series | Yahoo Finance / Polygon.io | TFT + N-BEATS Ensemble | Trend direction + magnitude |
-| News Sentiment | NewsAPI / FinViz | FinBERT + RoBERTa | Sentiment shift velocity |
-| Social Sentiment | Reddit / Twitter | Financial RoBERTa | Crowd momentum |
-| Macro Indicators | FRED / World Bank | XGBoost features | Regime detection |
-| Technical Analysis | Computed | 200+ features | Pattern signals |
-| Options Flow | Polygon.io | Statistical | Smart money signals |
-
-**Why this outperforms single-modality models:**
-- News sentiment leads price by 2-6 hours on average (backtested)
-- Macro regime detection reduces drawdown by ~18% (see research paper)
-- Ensemble of 8 models reduces forecast MAPE by 23% vs best single model
-
----
-
-## 🏗️ Architecture
-
-```mermaid
-graph TB
-    subgraph "Data Layer"
-        D1[Yahoo Finance API] --> ETL
-        D2[Polygon.io API] --> ETL
-        D3[NewsAPI / FinViz] --> ETL
-        D4[Reddit / Twitter] --> ETL
-        D5[FRED Macro Data] --> ETL
-        ETL[ETL Pipeline<br/>Apache Airflow / Celery]
-    end
-
-    subgraph "Processing Layer"
-        ETL --> FE[Feature Engineering<br/>200+ Technical Indicators]
-        ETL --> NLP[NLP Pipeline<br/>FinBERT · RoBERTa]
-        FE --> DV[Data Validation<br/>Great Expectations]
-        NLP --> SA[Sentiment Aggregation<br/>Time-weighted scoring]
-    end
-
-    subgraph "ML Layer"
-        FE & SA --> CL[Classical Models<br/>ARIMA · SARIMA · Prophet]
-        FE & SA --> GBM[Gradient Boosting<br/>XGBoost · LightGBM · CatBoost]
-        FE & SA --> DL[Deep Learning<br/>LSTM · BiLSTM · GRU · Transformer]
-        FE & SA --> ADV[Advanced DL<br/>TFT · N-BEATS · Informer]
-        CL & GBM & DL & ADV --> ENS[Ensemble Meta-Learner<br/>Stacking · Blending]
-    end
-
-    subgraph "Signal Layer"
-        ENS --> SIG[Signal Generator<br/>Buy · Sell · Hold]
-        SIG --> CONF[Confidence Scorer]
-        SIG --> RISK[Risk Engine<br/>VaR · CVaR · Sharpe]
-        SIG --> XAI[Explainability<br/>SHAP · LIME · Attention]
-    end
-
-    subgraph "API Layer"
-        CONF & RISK & XAI --> API[FastAPI Gateway<br/>REST + WebSocket]
-        API --> CACHE[Redis Cache]
-        API --> DB[(PostgreSQL<br/>TimescaleDB)]
-    end
-
-    subgraph "Frontend"
-        API --> DASH[Next.js 14 Dashboard<br/>Bloomberg-style Terminal]
-    end
-
-    subgraph "MLOps"
-        ML_TRACK[MLflow Tracking]
-        DVC_STORE[DVC Data Versioning]
-        WB[Weights & Biases]
-        PROM[Prometheus + Grafana]
-    end
+```
+headlines.csv ──► score (lexicon or FinBERT) ──► assign to trading session ──► daily sentiment features ─┐
+                                                 (16:00 ET cutoff)                                        ├─► panel ──► walk-forward ──► tests, backtest
+prices.csv ─────► returns, volatility, momentum, RSI, volume ────────────────────────────────────────────┘                │
+                                                                                                                          ▼
+                                                      live bars + headlines ──► OnlinePredictor ──► FastAPI /predict
 ```
 
----
+### Timing
 
-## ✨ Features
+The row for stock i on day t holds what is known at the 16:00 ET close of day t. Its target is the log return from close t to close t+1. A headline can feed row t only if it was published before close t. A headline at 17:30 on Monday goes into Tuesday's row, weekend news goes into Monday's, and a headline stamped exactly 16:00:00 counts as after the close.
 
-### 📈 Market Intelligence
-- **Real-time price streaming** via WebSocket with 15-second refresh
-- **200+ technical indicators** (RSI, MACD, Bollinger Bands, Ichimoku, etc.)
-- **Multi-timeframe analysis** (1m, 5m, 15m, 1h, 4h, 1D, 1W)
-- **Order flow analytics** and options market signals
-- **Sector rotation detection** and cross-asset correlation
+Many free news datasets have dates without times. For those, the loader puts the headline at 12:00, which only lets it predict the next day. Assuming 23:59 would be the leaky choice.
 
-### 🧠 NLP & Sentiment Engine
-- **FinBERT** fine-tuned on Financial PhraseBank + FiQA dataset
-- **Financial RoBERTa** for social media sentiment
-- **News deduplication** using MinHash LSH
-- **Topic modeling** with BERTopic for event clustering
-- **Sentiment momentum** — velocity and acceleration of sentiment shifts
-- **Market-moving event detection** with alert system
+`tests/test_no_lookahead.py` enforces this. It scrambles all prices and headlines after a date D, rebuilds everything, and checks that no feature and no forecast for any date up to D changes. It runs for every model, including ARIMA and the LSTM.
 
-### 🔮 Forecasting Models
-- **Classical**: ARIMA, SARIMA (auto-order selection), Prophet with regressor
-- **Gradient Boosting**: XGBoost, LightGBM, CatBoost with hyperopt tuning
-- **LSTM / BiLSTM**: Attention-augmented sequence models
-- **GRU**: Efficient gated recurrent with dropout regularization
-- **Transformer**: Multi-head self-attention price forecaster
-- **TFT** (Temporal Fusion Transformer): SOTA multi-horizon forecaster
-- **N-BEATS**: Neural basis expansion for interpretable forecasting
-- **Informer**: Efficient long-sequence transformer (ProbSparse attention)
-- **Ensemble**: Stacking meta-learner with dynamic weight adjustment
+### Sentiment
 
-### 📊 Quant Analytics
-- Sharpe, Sortino, Calmar, Omega ratios
-- Value at Risk (VaR) at 95%/99% confidence
-- Conditional VaR (CVaR/Expected Shortfall)
-- Maximum Drawdown with recovery analysis
-- **GARCH** volatility forecasting
-- Rolling beta, alpha, information ratio
-- **Risk heatmaps** by sector and asset class
+There are two scorers, and both return a score in [-1, 1] per headline:
 
-### 🔍 Explainable AI
-- **SHAP** waterfall, beeswarm, and force plots
-- **LIME** local approximation explanations
-- **Attention visualization** for transformer models
-- Feature importance ranking with temporal evolution
-- **Counterfactual explanations** ("What would change the signal?")
+* `lexicon`: my own finance word list (100 words) with negation handling. It scores 60k headlines in a fraction of a second, which is what the simulation experiments need.
+* `finbert`: [ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert), scored as p(positive) - p(negative). Scores are cached on disk by a hash of the text, so a second run only pays for headlines it hasn't seen.
 
-### ⚡ Backtesting Engine
-- Event-driven strategy simulation
-- Transaction cost modeling (spread + commission + slippage)
-- Multi-asset portfolio backtesting
-- Walk-forward cross-validation
-- **Monte Carlo** portfolio simulation
-- CAGR, Sharpe, Sortino, Profit Factor, Win Rate, Max DD
+Per stock and day these become six features: mean score, net share of positive minus negative headlines, log headline count, a count-weighted exponentially decayed average (half-life 3 days), the "shock" of today's tone against that average, and abnormal news volume.
 
----
+### Models
 
-## 🛠️ Tech Stack
+| name | what it is | features |
+|---|---|---|
+| `zero` | random walk, forecasts a 0 return | none |
+| `mean` | historical mean of training returns | none |
+| `arima` | ARIMA(1,0,1) per stock, refit each period | own returns |
+| `ridge` | pooled ridge regression, alpha by CV | price, sent, or both |
+| `hgb` | histogram gradient boosting, shallow and regularised | price or both |
+| `lstm` | one-layer LSTM over the last 20 days, early stopping | price or both |
 
-| Layer | Technology | Version | Purpose |
-|-------|-----------|---------|---------|
-| **API** | FastAPI | 0.104+ | REST + WebSocket server |
-| **ML** | PyTorch | 2.1+ | Deep learning backbone |
-| **NLP** | HuggingFace Transformers | 4.35+ | FinBERT, RoBERTa |
-| **Forecasting** | PyTorch Forecasting | 1.0+ | TFT, N-BEATS |
-| **Classical ML** | XGBoost + LightGBM + CatBoost | Latest | Gradient boosting ensemble |
-| **Time Series** | statsmodels + prophet | Latest | ARIMA, SARIMA, Prophet |
-| **XAI** | SHAP + LIME | Latest | Explainability |
-| **Database** | PostgreSQL + TimescaleDB | 15+ | Time-series storage |
-| **Cache** | Redis | 7.2+ | Market data cache |
-| **Frontend** | Next.js 14 | 14+ | Dashboard |
-| **Charts** | Plotly + Recharts + TradingView | Latest | Financial charts |
-| **MLOps** | MLflow + DVC + W&B | Latest | Experiment tracking |
-| **Monitoring** | Prometheus + Grafana | Latest | Observability |
-| **CI/CD** | GitHub Actions | Latest | Automation |
-| **Container** | Docker + Docker Compose | 24+ | Deployment |
+The price features are 1, 2, 3, 5 and 21-day returns, 5 and 21-day volatility and their ratio, RSI(14), distance from the 20-day average, volume z-score and the equal-weight market return. Training targets are winsorised at 5 standard deviations; evaluation targets never are.
 
----
+### Evaluation
 
-## ⚡ Quick Start
+Walk-forward with an expanding window: train on everything so far, forecast the next 63 trading days, refit, repeat. The first two years are training only.
 
-### Prerequisites
-- Docker 24+ and Docker Compose 2.21+
-- Python 3.11+ (local dev)
-- Node.js 18+ (frontend dev)
-- 16GB RAM (32GB recommended with all models)
+Errors on the same day are strongly correlated across stocks, so every test first averages losses across stocks for each day and then runs on that daily series with a Newey-West variance. Treating every stock-day as independent would overstate the evidence by roughly the number of stocks.
 
-### 1. Clone & Configure
+* out-of-sample R² against the zero forecast (Campbell and Thompson 2008)
+* Diebold-Mariano test with the Harvey-Leybourne-Newbold correction, against the zero forecast
+* Clark-West test for nested models (price-only vs price+sentiment). This is the right test for "does adding X help", where DM is undersized
+* Pesaran-Timmermann test of directional accuracy, so that a 53% hit rate in a market that went up 53% of days isn't counted as skill
+* backtest: long or short each stock by the sign of its forecast, equal weight, costs on turnover; also a market-neutral version. Sharpe standard errors follow Lo (2002).
+
+## Results
+
+All numbers come from `reports/` and are reproduced by the commands below. The market has 4 stocks over 10 years (2,520 trading days), GARCH(1,1) volatility with Student-t shocks, a common market factor, about 5 informative and 1.5 "shares jump x%" headlines per stock per day, and a true news effect of b = 0.08 (`configs/synthetic.toml`). The test period is 1,994 days.
+
+### Forecast accuracy
+
+| model | RMSE (bp) | R² oos (%) | hit rate (%) | DM p | PT p |
+|---|---:|---:|---:|---:|---:|
+| zero | 154.74 | 0.00 | | | |
+| mean | 154.77 | -0.03 | 50.3 | 0.69 | 0.75 |
+| arima | 155.01 | -0.35 | 51.0 | 0.91 | 0.11 |
+| ridge[price] | 154.93 | -0.25 | 51.0 | 0.96 | 0.09 |
+| ridge[price+sent] | 154.77 | -0.04 | 52.0 | 0.58 | <0.001 |
+| ridge[sent] | 154.49 | 0.33 | 52.5 | 0.001 | <0.001 |
+| hgb[price] | 155.55 | -1.05 | 49.9 | 1.00 | 0.71 |
+| hgb[price+sent] | 155.38 | -0.82 | 51.7 | 0.99 | 0.002 |
+| lstm[price] | 155.19 | -0.57 | 49.7 | 1.00 | 0.80 |
+| lstm[price+sent] | 154.86 | -0.15 | 51.2 | 0.79 | 0.03 |
+
+![out-of-sample R²](reports/synthetic/r2_oos.png)
+
+### Does sentiment help? (Clark-West, price-only vs price+sentiment)
+
+| family | MSE reduction (%) | CW stat | p |
+|---|---:|---:|---:|
+| ridge | 0.21 | 3.38 | 0.0004 |
+| hgb | 0.22 | 3.43 | 0.0003 |
+| lstm | 0.42 | 5.46 | <0.0001 |
+
+### Backtest (sign strategy, 5 bp costs)
+
+| strategy | ann. return (%) | Sharpe net | Sharpe gross | max DD (%) | daily turnover |
+|---|---:|---:|---:|---:|---:|
+| buy & hold | -5.96 | -0.32 | | -66.6 | 0 |
+| ridge[price] | -8.45 | -0.58 | -0.13 | -61.0 | 0.48 |
+| ridge[price+sent] | 1.09 | 0.15 | 0.79 | -30.8 | 0.64 |
+| ridge[sent] | 8.44 | 0.72 | 1.36 | -28.6 | 0.63 |
+| lstm[price+sent] | -2.57 | -0.14 | 0.39 | -37.1 | 0.53 |
+
+The standard error on every Sharpe ratio here is about 0.36, so only the gap between the best and worst rows is clearly outside noise. Buy & hold lost money because this simulated market happened to drift down. The market-neutral version, which removes that drift, tells the same story (`reports/synthetic/results.md`).
+
+![equity curves](reports/synthetic/equity_curves.png)
+
+### Leakage
+
+Same data, same models; only the rule for which day a headline belongs to changes.
+
+| true effect | alignment | model | hit rate (%) | R² oos (%) | Sharpe net |
+|---:|---|---|---:|---:|---:|
+| 0 | cutoff | ridge[price+sent] | 49.6 | -0.39 | -1.07 |
+| 0 | calendar | ridge[price+sent] | 64.6 | 9.28 | 7.88 |
+| 0.08 | cutoff | ridge[price+sent] | 52.0 | -0.04 | 0.15 |
+| 0.08 | calendar | ridge[price+sent] | 63.9 | 10.26 | 7.92 |
+
+![leakage](reports/leakage/leakage.png)
+
+The calendar rule picks up headlines like "Northwind shares jump 3.1%" that were written during the very session being predicted. The size of the illusion depends on how many such headlines there are (1.5 per stock per day here), but the direction doesn't: any dataset with daily news timestamps and same-day labels has this problem. A real effect doesn't make the leak smaller; the leaky numbers are almost the same with b = 0 and b = 0.08.
+
+### How much data do you need?
+
+1,000 simulated markets: 30 per cell for each effect size, 130 per cell for b = 0, and test periods of 2, 4, 8 and 16 years after 2 years of training. Each market goes through ridge[price] vs ridge[price+sent] and a Clark-West test.
+
+![power curves](reports/power/power_curves.png)
+
+| b | 2 yrs | 4 yrs | 8 yrs | 16 yrs |
+|---:|---:|---:|---:|---:|
+| 0 (nominal test) | 14.6% | 9.2% | 16.9% | 5.4% |
+| 0.03 | 7% | 13% | 33% | 53% |
+| 0.05 | 3% | 23% | 57% | 97% |
+| 0.08 | 33% | 80% | 93% | 100% |
+| 0.12 | 77% | 100% | 100% | 100% |
+
+The first row is how often the test rejects at p < 0.05 when there is nothing to find, which should be 5%. The other rows are size-adjusted power: the share of markets where the CW statistic exceeds the 95th percentile of its no-effect distribution for the same sample length. For scale, b = 0.05 means a perfect forecaster would have an R² of 0.25% on the stock-specific part of returns.
+
+## Running it
+
+Python 3.11 or newer. The commands work the same in PowerShell, cmd and bash.
+
 ```bash
-git clone https://github.com/Aranya2801/quant-ai-platform.git
-cd quant-ai-platform
-cp .env.example .env
-# Edit .env with API keys (see below)
+git clone https://github.com/Aranya2801/Real-Time-Stock-Price-Prediction-using-News-Sentiment-and-Time-Series-Models.git
+cd Real-Time-Stock-Price-Prediction-using-News-Sentiment-and-Time-Series-Models
+python -m venv .venv
+.venv\Scripts\activate          # Windows; on macOS/Linux: source .venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+pytest                          # 24 tests, under 10 seconds
 ```
 
-### 2. Launch Full Stack
+Reproduce the results:
+
 ```bash
-make up
-# Services: http://localhost:3000 (dashboard)
-#           http://localhost:8000/docs (API)
-#           http://localhost:5000 (MLflow)
-#           http://localhost:3001 (Grafana)
+python -m stocksent run -c configs/synthetic.toml       # main comparison, ~2 min
+python -m stocksent leakage -c configs/synthetic.toml --out reports/leakage
+python -m stocksent power --out reports/power           # 20-30 min on 2 cores, resumable
 ```
 
-### 3. Download & Process Data
+The online predictor and the API:
+
 ```bash
-make data-download    # Downloads all datasets (~2GB)
-make data-process     # Runs preprocessing pipeline
-make features-build   # Computes 200+ technical features
+# stream the last 60 days through the live predictor and compare with batch forecasts
+python -m stocksent replay -c configs/synthetic.toml --days 60
+#   -> 240 forecasts compared; max |online - batch| = 1.44e-08
+
+python -m stocksent train -c configs/synthetic.toml --model ridge --features sent --save models/model.pkl
+python -m stocksent serve --model models/model.pkl
 ```
 
-### 4. Train Models
+Then push bars and headlines as they arrive and ask for forecasts:
+
 ```bash
-make train-all        # Train full ensemble (~4 hours GPU / ~12 hours CPU)
-# Or train individually:
-make train-lstm
-make train-tft
-make train-ensemble
+curl -X POST localhost:8000/bars -H "content-type: application/json" \
+     -d '{"ticker":"NWD","date":"2026-03-02","close":51.2,"volume":1200000}'
+curl -X POST localhost:8000/news -H "content-type: application/json" \
+     -d '{"ticker":"NWD","timestamp":"2026-03-03T09:40:00","headline":"Northwind raises full-year guidance"}'
+curl localhost:8000/predict/NWD
 ```
 
-### 5. Run Backtests
+The online predictor does not have its own feature code. It keeps a rolling buffer and calls the same functions the backtest uses, then takes the last row. That is slower than incremental updates but cannot drift out of sync with training, and the `replay` command (and a test) checks that it doesn't.
+
+## Running on real data
+
+You need a price file and a headline file:
+
 ```bash
-make backtest SYMBOL=AAPL STRATEGY=momentum
+pip install yfinance
+python -m stocksent fetch-prices AAPL MSFT NVDA AMZN GOOGL META --start 2015-01-01 --out data/real/prices.csv
 ```
 
-### API Keys Required
-Get free tiers at:
-- **Polygon.io** — https://polygon.io (stock data)
-- **NewsAPI** — https://newsapi.org (news)
-- **Alpha Vantage** — https://alphavantage.co (fundamentals)
-- **FRED** — https://fred.stlouisfed.org/docs/api (macro data)
-- **Reddit** — https://www.reddit.com/prefs/apps (social)
+For headlines, any CSV with a timestamp, ticker and headline column works. [FNSPID](https://github.com/Zdong104/FNSPID_Financial_News_Dataset) (Dong et al., 2024) has headlines for S&P 500 stocks from 1999 to 2023, and `configs/real.toml` already has its column names. Then:
 
----
-
-## 📊 Data Sources
-
-| Source | Data Type | Size | Frequency | Link |
-|--------|-----------|------|-----------|------|
-| Yahoo Finance (yfinance) | OHLCV prices | Unlimited | Daily/Intraday | [Docs](https://pypi.org/project/yfinance/) |
-| Polygon.io | OHLCV + Options | 2+ years free | Real-time | [Docs](https://polygon.io/docs) |
-| Alpha Vantage | Fundamentals, Forex | 500 req/day | Daily | [Docs](https://alphavantage.co/documentation) |
-| NewsAPI | Financial news | 100 req/day free | Hourly | [Docs](https://newsapi.org/docs) |
-| Financial PhraseBank | Labeled sentiment | 4,845 sentences | Static | [Kaggle](https://www.kaggle.com/datasets/ankurzing/sentiment-analysis-for-financial-news) |
-| FiQA Dataset | QA + Sentiment | 1,174 items | Static | [GitHub](https://github.com/theisaninja/fiqa) |
-| FRED | Macro indicators | 800K+ series | Daily | [API](https://fred.stlouisfed.org/docs/api/fred/) |
-| Reddit r/stocks | Social sentiment | Real-time | Live | [PRAW](https://praw.readthedocs.io) |
-| Kaggle SP500 | Historical prices | 5 years | Daily | [Kaggle](https://www.kaggle.com/datasets/camnugent/sandp500) |
-
----
-
-## 🤖 ML Models
-
-### Performance Benchmarks (S&P 500, 2020-2024)
-
-| Model | MAPE | RMSE | Dir. Accuracy | Sharpe (backtest) |
-|-------|------|------|--------------|-------------------|
-| ARIMA | 1.82% | 4.21 | 51.3% | 0.42 |
-| Prophet | 1.65% | 3.87 | 53.1% | 0.61 |
-| XGBoost | 1.24% | 2.94 | 58.7% | 0.89 |
-| LightGBM | 1.19% | 2.81 | 59.2% | 0.94 |
-| LSTM | 1.08% | 2.52 | 61.4% | 1.12 |
-| BiLSTM + Attention | 0.97% | 2.31 | 63.2% | 1.28 |
-| GRU | 1.03% | 2.44 | 62.1% | 1.19 |
-| Transformer | 0.93% | 2.18 | 64.8% | 1.41 |
-| N-BEATS | 0.89% | 2.09 | 65.3% | 1.47 |
-| **TFT** | **0.82%** | **1.94** | **66.7%** | **1.58** |
-| **Ensemble** | **0.71%** | **1.67** | **69.4%** | **1.87** |
-
-*With news sentiment fusion, Ensemble Sharpe improves to 2.14*
-
----
-
-## 🔌 API Reference
-
-```
-GET  /api/v1/stocks/{symbol}/price         # Real-time price + OHLCV
-GET  /api/v1/stocks/{symbol}/forecast      # Multi-horizon predictions
-GET  /api/v1/stocks/{symbol}/signal        # Buy/Sell/Hold signal
-GET  /api/v1/stocks/{symbol}/sentiment     # News + social sentiment
-GET  /api/v1/stocks/{symbol}/risk          # VaR, CVaR, Sharpe, drawdown
-GET  /api/v1/stocks/{symbol}/explain       # SHAP explanation
-POST /api/v1/backtest                      # Run strategy backtest
-GET  /api/v1/portfolio/analytics           # Portfolio metrics
-GET  /api/v1/news/latest                   # Filtered financial news
-WS   /api/v1/ws/market                     # Real-time market stream
-GET  /api/v1/market/heatmap                # Sector heatmap
+```bash
+python -m stocksent run -c configs/real.toml
+python -m stocksent leakage -c configs/real.toml --out reports/real_leakage
 ```
 
----
+FinBERT scoring is the slow step on a CPU, so a large news file takes a while the first time. After that the cache makes re-runs fast.
 
-## 📚 Research
+On real data I would expect the forecast-level gains to be even smaller than in the simulation. Effects published in the literature are mostly at b < 0.05, and much of the news is already in the price by the time it is published. The power table above says how long a sample you need before any answer means much.
 
-This platform implements and extends:
+## Limitations
 
-1. **TFT**: Lim et al. (2021) — Temporal Fusion Transformers for Interpretable Multi-horizon Time Series Forecasting. [arXiv:1912.09363](https://arxiv.org/abs/1912.09363)
-2. **N-BEATS**: Oreshkin et al. (2020) — N-BEATS: Neural basis expansion analysis for interpretable time series forecasting. [arXiv:1905.10437](https://arxiv.org/abs/1905.10437)
-3. **FinBERT**: Yang et al. (2020) — FinBERT: A Pretrained Language Model for Financial Communications. [arXiv:2006.08097](https://arxiv.org/abs/2006.08097)
-4. **Informer**: Zhou et al. (2021) — Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting. [AAAI 2021](https://arxiv.org/abs/2012.07436)
+* The simulator is mine and the headline templates are simple, so the lexicon scorer does better on them than it would on real news. That is acceptable for testing the pipeline and the statistics, but it says nothing about how good the lexicon is on real text.
+* The backtest trades at the same close used for the features. In practice you trade a few minutes earlier or at the next open; the cost parameter is the crude way to account for that.
+* The online predictor forecasts once a day at the close. Headlines that arrive after the close are held for the next session, the same as in training. Intraday updating would need intraday prices and a different target.
+* Four stocks is a small cross-section. More stocks mean more power, but also more correlated errors, which the tests handle by averaging across stocks per day.
 
-See [research/paper/quantai_paper.pdf](research/paper/) for our full analysis.
+## Repository layout
 
----
+```
+stocksent/
+  data/            loaders for prices and news, yfinance download, market simulator
+  sentiment/       lexicon and FinBERT scorers, session alignment, daily features
+  features.py      price features, target, panel
+  models/          zero, mean, ARIMA, ridge, gradient boosting, LSTM
+  evaluation/      walk-forward, DM / CW / PT tests, backtest
+  experiments/     compare, leakage, power
+  stream.py        online predictor and replay
+  api.py           FastAPI app
+  cli.py           python -m stocksent ...
+configs/           synthetic.toml, real.toml
+reports/           tables (md, json, csv) and figures from the runs above
+tests/             alignment, no-lookahead, metrics, backtest, streaming, API
+```
 
-## 🗺️ Roadmap
+## References
 
-### v2.0 (Q3 2025)
-- [ ] Options pricing integration (Black-Scholes + SABR)
-- [ ] Real-time order execution (paper trading via Alpaca)
-- [ ] Crypto market extension (BTC, ETH, DeFi)
-- [ ] Alternative data: satellite imagery, credit card data
+* Clark, T. E. and West, K. D. (2007). Approximately normal tests for equal predictive accuracy in nested models. *Journal of Econometrics* 138(1), 291-311.
+* Diebold, F. X. and Mariano, R. S. (1995). Comparing predictive accuracy. *Journal of Business & Economic Statistics* 13(3), 253-263.
+* Harvey, D., Leybourne, S. and Newbold, P. (1997). Testing the equality of prediction mean squared errors. *International Journal of Forecasting* 13(2), 281-291.
+* Pesaran, M. H. and Timmermann, A. (1992). A simple nonparametric test of predictive performance. *Journal of Business & Economic Statistics* 10(4), 461-465.
+* Campbell, J. Y. and Thompson, S. B. (2008). Predicting excess stock returns out of sample: can anything beat the historical average? *Review of Financial Studies* 21(4), 1509-1531.
+* Lo, A. W. (2002). The statistics of Sharpe ratios. *Financial Analysts Journal* 58(4), 36-52.
+* Tetlock, P. C. (2007). Giving content to investor sentiment: the role of media in the stock market. *Journal of Finance* 62(3), 1139-1168.
+* Araci, D. (2019). FinBERT: financial sentiment analysis with pre-trained language models. [arXiv:1908.10063](https://arxiv.org/abs/1908.10063).
+* Dong, Z., Fan, X. and Peng, Z. (2024). FNSPID: a comprehensive financial news dataset in time series. [arXiv:2402.06698](https://arxiv.org/abs/2402.06698).
 
-### v2.5 (Q4 2025)
-- [ ] Reinforcement Learning trading agent (PPO/SAC)
-- [ ] Factor model integration (Fama-French 5-factor)
-- [ ] LLM-powered analyst (GPT-4o financial Q&A)
-- [ ] Multi-asset correlation graph neural network
+## License
 
----
-
-## 📄 License
-
-MIT License — see [LICENSE](LICENSE)
-
----
-
-<div align="center">
-
-**Built for quantitative research · Production-grade · Open Source**
-
-[⭐ Star this repo](https://github.com/Aranya2801/quant-ai-platform) · [🐛 Report Bug](https://github.com/Aranya2801/quant-ai-platform/issues) · [💡 Request Feature](https://github.com/Aranya2801/quant-ai-platform/issues)
-
-*Built by [Aranya Ghosh](https://aranyaghosh.org) *
-
-</div>
+MIT, see [LICENSE](LICENSE).

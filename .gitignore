@@ -1,82 +1,21 @@
-# Environment
-.env
-.env.local
-.env.*.local
-*.pem
-*.key
-
-# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
 build/
 dist/
-.eggs/
-
-# Virtual environments
-venv/
 .venv/
-env/
+venv/
+.env
 
-# ML Models (large binaries)
-ml/models/**/*.pt
-ml/models/**/*.pth
-ml/models/**/*.ckpt
-ml/models/**/*.bin
-ml/models/**/*.h5
-ml/models/**/*.pkl
-!ml/models/**/*.json
-!ml/models/**/.gitkeep
-
-# Data (large files)
-data/raw/
-data/processed/
-!data/raw/.gitkeep
-!data/processed/.gitkeep
-!data/scripts/
-
-# MLflow / W&B
-mlruns/
-mlartifacts/
-wandb/
-
-# Logs
-logs/
-*.log
-
-# Testing
 .pytest_cache/
-.coverage
-coverage.xml
-htmlcov/
-
-# Type checking
-.mypy_cache/
 .ruff_cache/
-
-# Jupyter
 .ipynb_checkpoints/
 
-# Node / Frontend
-node_modules/
-frontend/.next/
-frontend/out/
-frontend/.env*
-npm-debug.log*
+# data and caches are regenerated, not committed
+/data/
+/cache/
+/models/
+*.pkl
 
-# Docker
-.docker/
-
-# IDE
-.idea/
-.vscode/
-*.swp
-.DS_Store
-
-# Database
-*.sqlite3
-backups/*.sql
-
-# DVC
-.dvc/cache
-.dvc/tmp
+# predictions are large; the tables and figures in reports/ are committed
+reports/**/predictions.csv.gz
