@@ -1,0 +1,31 @@
+# Real data. Prices from `python -m stocksent fetch-prices ...`, headlines from
+# any CSV with a timestamp, ticker and headline column. The column map below is
+# for FNSPID (https://github.com/Zdong104/FNSPID_Financial_News_Dataset); edit it
+# for other sources.
+
+[data]
+source = "files"
+prices = "data/real/prices.csv"
+news = "data/real/news.csv"
+date_only_time = "12:00"   # used when the news file has dates but no times
+
+[data.columns]
+timestamp = "Date"
+ticker = "Stock_symbol"
+headline = "Article_title"
+
+[sentiment]
+scorer = "finbert"
+cache = "cache/finbert.csv"
+align = "cutoff"
+cutoff = "16:00"
+halflife = 3.0
+
+[eval]
+min_train = 504
+step = 63
+cost_bps = 5.0
+models = ["zero", "mean", "arima", "ridge", "hgb", "lstm"]
+
+[output]
+dir = "reports/real"

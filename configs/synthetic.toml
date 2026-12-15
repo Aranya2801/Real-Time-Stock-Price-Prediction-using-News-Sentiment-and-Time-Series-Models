@@ -1,0 +1,26 @@
+# Default experiment: simulated market where news has a small, real effect.
+# python -m stocksent run -c configs/synthetic.toml
+
+[data]
+source = "synthetic"
+
+[synthetic]
+n_days = 2520          # ten years of trading days
+tickers = ["NWD", "HLV", "KST", "ORB"]
+effect = 0.08          # corr(news state today, return tomorrow); 0 = news is useless
+seed = 7
+
+[sentiment]
+scorer = "lexicon"     # "finbert" for real headlines
+align = "cutoff"
+cutoff = "16:00"
+halflife = 3.0
+
+[eval]
+min_train = 504        # two years before the first forecast
+step = 63              # refit every quarter
+cost_bps = 5.0
+models = ["zero", "mean", "arima", "ridge", "hgb", "lstm"]
+
+[output]
+dir = "reports/synthetic"

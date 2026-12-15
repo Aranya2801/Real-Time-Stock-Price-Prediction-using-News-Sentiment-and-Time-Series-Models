@@ -1,0 +1,202 @@
+[
+ {
+  "effect": 0.0,
+  "test_years": 2,
+  "runs": 130,
+  "rejection_rate": 0.14615384615384616,
+  "size_adjusted_power": 0.05384615384615385,
+  "sharpe_gain_median": -0.03511563720726352,
+  "sent_beats_price_sharpe": 0.43846153846153846,
+  "crit_adj": 2.357278348314445
+ },
+ {
+  "effect": 0.0,
+  "test_years": 4,
+  "runs": 130,
+  "rejection_rate": 0.09230769230769231,
+  "size_adjusted_power": 0.05384615384615385,
+  "sharpe_gain_median": -0.06266654224446427,
+  "sent_beats_price_sharpe": 0.4076923076923077,
+  "crit_adj": 1.8699505054957024
+ },
+ {
+  "effect": 0.0,
+  "test_years": 8,
+  "runs": 130,
+  "rejection_rate": 0.16923076923076924,
+  "size_adjusted_power": 0.05384615384615385,
+  "sharpe_gain_median": -0.0757687920470708,
+  "sent_beats_price_sharpe": 0.38461538461538464,
+  "crit_adj": 2.1493140372755586
+ },
+ {
+  "effect": 0.0,
+  "test_years": 16,
+  "runs": 130,
+  "rejection_rate": 0.05384615384615385,
+  "size_adjusted_power": 0.05384615384615385,
+  "sharpe_gain_median": -0.07785651175376512,
+  "sent_beats_price_sharpe": 0.2846153846153846,
+  "crit_adj": 1.6786837335197844
+ },
+ {
+  "effect": 0.03,
+  "test_years": 2,
+  "runs": 30,
+  "rejection_rate": 0.1,
+  "size_adjusted_power": 0.06666666666666667,
+  "sharpe_gain_median": -0.020946991456405106,
+  "sent_beats_price_sharpe": 0.5,
+  "crit_adj": 2.357278348314445
+ },
+ {
+  "effect": 0.03,
+  "test_years": 4,
+  "runs": 30,
+  "rejection_rate": 0.13333333333333333,
+  "size_adjusted_power": 0.13333333333333333,
+  "sharpe_gain_median": -0.0876166927835822,
+  "sent_beats_price_sharpe": 0.4,
+  "crit_adj": 1.8699505054957024
+ },
+ {
+  "effect": 0.03,
+  "test_years": 8,
+  "runs": 30,
+  "rejection_rate": 0.5,
+  "size_adjusted_power": 0.3333333333333333,
+  "sharpe_gain_median": 0.12429675976627404,
+  "sent_beats_price_sharpe": 0.6333333333333333,
+  "crit_adj": 2.1493140372755586
+ },
+ {
+  "effect": 0.03,
+  "test_years": 16,
+  "runs": 30,
+  "rejection_rate": 0.5333333333333333,
+  "size_adjusted_power": 0.5333333333333333,
+  "sharpe_gain_median": 0.08128098864983505,
+  "sent_beats_price_sharpe": 0.7333333333333333,
+  "crit_adj": 1.6786837335197844
+ },
+ {
+  "effect": 0.05,
+  "test_years": 2,
+  "runs": 30,
+  "rejection_rate": 0.26666666666666666,
+  "size_adjusted_power": 0.03333333333333333,
+  "sharpe_gain_median": 0.06714164837729206,
+  "sent_beats_price_sharpe": 0.6,
+  "crit_adj": 2.357278348314445
+ },
+ {
+  "effect": 0.05,
+  "test_years": 4,
+  "runs": 30,
+  "rejection_rate": 0.4,
+  "size_adjusted_power": 0.23333333333333334,
+  "sharpe_gain_median": -0.014017144545463572,
+  "sent_beats_price_sharpe": 0.5,
+  "crit_adj": 1.8699505054957024
+ },
+ {
+  "effect": 0.05,
+  "test_years": 8,
+  "runs": 30,
+  "rejection_rate": 0.7,
+  "size_adjusted_power": 0.5666666666666667,
+  "sharpe_gain_median": 0.3548118453661655,
+  "sent_beats_price_sharpe": 1.0,
+  "crit_adj": 2.1493140372755586
+ },
+ {
+  "effect": 0.05,
+  "test_years": 16,
+  "runs": 30,
+  "rejection_rate": 0.9666666666666667,
+  "size_adjusted_power": 0.9666666666666667,
+  "sharpe_gain_median": 0.3811797976359088,
+  "sent_beats_price_sharpe": 0.9,
+  "crit_adj": 1.6786837335197844
+ },
+ {
+  "effect": 0.08,
+  "test_years": 2,
+  "runs": 30,
+  "rejection_rate": 0.4666666666666667,
+  "size_adjusted_power": 0.3333333333333333,
+  "sharpe_gain_median": 0.22114194455830283,
+  "sent_beats_price_sharpe": 0.6333333333333333,
+  "crit_adj": 2.357278348314445
+ },
+ {
+  "effect": 0.08,
+  "test_years": 4,
+  "runs": 30,
+  "rejection_rate": 0.8666666666666667,
+  "size_adjusted_power": 0.8,
+  "sharpe_gain_median": 0.5538307760497442,
+  "sent_beats_price_sharpe": 0.9333333333333333,
+  "crit_adj": 1.8699505054957024
+ },
+ {
+  "effect": 0.08,
+  "test_years": 8,
+  "runs": 30,
+  "rejection_rate": 0.9666666666666667,
+  "size_adjusted_power": 0.9333333333333333,
+  "sharpe_gain_median": 0.7053317372286854,
+  "sent_beats_price_sharpe": 0.9666666666666667,
+  "crit_adj": 2.1493140372755586
+ },
+ {
+  "effect": 0.08,
+  "test_years": 16,
+  "runs": 30,
+  "rejection_rate": 1.0,
+  "size_adjusted_power": 1.0,
+  "sharpe_gain_median": 0.9288589665513386,
+  "sent_beats_price_sharpe": 0.9666666666666667,
+  "crit_adj": 1.6786837335197844
+ },
+ {
+  "effect": 0.12,
+  "test_years": 2,
+  "runs": 30,
+  "rejection_rate": 0.9333333333333333,
+  "size_adjusted_power": 0.7666666666666667,
+  "sharpe_gain_median": 1.2475429393591555,
+  "sent_beats_price_sharpe": 0.9333333333333333,
+  "crit_adj": 2.357278348314445
+ },
+ {
+  "effect": 0.12,
+  "test_years": 4,
+  "runs": 30,
+  "rejection_rate": 1.0,
+  "size_adjusted_power": 1.0,
+  "sharpe_gain_median": 1.292328871727301,
+  "sent_beats_price_sharpe": 0.9666666666666667,
+  "crit_adj": 1.8699505054957024
+ },
+ {
+  "effect": 0.12,
+  "test_years": 8,
+  "runs": 30,
+  "rejection_rate": 1.0,
+  "size_adjusted_power": 1.0,
+  "sharpe_gain_median": 1.412836730059517,
+  "sent_beats_price_sharpe": 1.0,
+  "crit_adj": 2.1493140372755586
+ },
+ {
+  "effect": 0.12,
+  "test_years": 16,
+  "runs": 30,
+  "rejection_rate": 1.0,
+  "size_adjusted_power": 1.0,
+  "sharpe_gain_median": 1.4503371152318758,
+  "sent_beats_price_sharpe": 1.0,
+  "crit_adj": 1.6786837335197844
+ }
+]
