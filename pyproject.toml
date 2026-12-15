@@ -43,4 +43,7 @@ ignore = ["E402", "B905"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-filterwarnings = ["ignore:The .generic. unit for NumPy timedelta:DeprecationWarning"]
+filterwarnings = [
+  "ignore:The .generic. unit for NumPy timedelta:DeprecationWarning",
+  "ignore:Using .httpx. with .starlette.testclient. is deprecated",
+]
