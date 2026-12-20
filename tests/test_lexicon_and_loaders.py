@@ -37,3 +37,13 @@ def test_price_loader_prefers_adjusted_close(tmp_path):
                   "Close": [10, 11], "Adj Close": [5, 5.5]}).to_csv(f, index=False)
     p = load_prices(f)
     assert len(p) == 1 and p["close"].iloc[0] == 5.5
+
+
+def test_synthetic_headlines_fall_inside_price_history():
+    # pandas 3 builds microsecond indexes by default; headline times must not collapse to 1970
+    from stocksent.data.synthetic import SimConfig, simulate
+
+    prices, news = simulate(SimConfig(n_days=60, seed=1))
+    first, last = prices["date"].min(), prices["date"].max()
+    assert news["timestamp"].min() >= first - pd.Timedelta(days=11)
+    assert news["timestamp"].max() <= last + pd.Timedelta(days=1)

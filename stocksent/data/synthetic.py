@@ -140,9 +140,10 @@ def simulate(cfg: SimConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
         volume = (vol_base * np.exp(0.3 * rng.standard_normal(n) + 8 * np.abs(r))).astype(int)
         price_rows.append(pd.DataFrame({"date": dates, "ticker": tk, "close": close, "volume": volume}))
 
+        # pandas 3 defaults to microsecond indexes, so all epoch arithmetic below is pinned to ns.
         # informative headlines for day t land between close(t-1) and close(t).
         # Vectorised because the power study calls this a few hundred times.
-        close_ns = (dates + pd.Timedelta(hours=16)).asi8
+        close_ns = (dates + pd.Timedelta(hours=16)).as_unit("ns").asi8
         prev_ns = np.r_[close_ns[0] - 86_400 * 10**9, close_ns[:-1]]
         n_info = rng.poisson(cfg.news_per_day, n)
         day = np.repeat(np.arange(n), n_info)
@@ -165,7 +166,7 @@ def simulate(cfg: SimConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
         n_react[np.abs(r) <= 0.004] = 0
         day = np.repeat(np.arange(n), n_react)
         hrs = rng.uniform(13, 21, len(day))
-        ts = dates.asi8[day] + (hrs * 3600e9).astype(np.int64)
+        ts = dates.as_unit("ns").asi8[day] + (hrs * 3600e9).astype(np.int64)
         pick = rng.integers(0, 4, len(day))
         for k in range(len(day)):
             ret = r[day[k]]
@@ -174,6 +175,6 @@ def simulate(cfg: SimConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
 
     prices = pd.concat(price_rows, ignore_index=True)
     news = pd.DataFrame(news_rows, columns=["timestamp", "ticker", "headline"])
-    news["timestamp"] = pd.to_datetime(news["timestamp"].astype("int64"))
+    news["timestamp"] = pd.to_datetime(news["timestamp"].astype("int64"), unit="ns")
     news = news.sort_values(["timestamp", "ticker"]).reset_index(drop=True)
     return prices, news

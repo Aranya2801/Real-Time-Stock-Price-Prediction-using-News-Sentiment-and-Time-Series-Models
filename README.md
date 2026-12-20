@@ -152,7 +152,7 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows; on macOS/Linux: source .venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
-pytest                          # 24 tests, under 10 seconds
+pytest                          # 25 tests, under 10 seconds
 ```
 
 Reproduce the results:
@@ -185,6 +185,15 @@ curl localhost:8000/predict/NWD
 ```
 
 The online predictor does not have its own feature code. It keeps a rolling buffer and calls the same functions the backtest uses, then takes the last row. That is slower than incremental updates but cannot drift out of sync with training, and the `replay` command (and a test) checks that it doesn't.
+
+### Browser demo
+
+`demo/streamlit_app.py` runs a smaller version of the main comparison in the browser. It has sliders for the news effect b, years of data, the seed and trading costs, plus a switch between correct and same-day headline timing. To fit a free hosting tier it uses the lexicon scorer, ridge and gradient boosting, and leaves out FinBERT, ARIMA and the LSTM.
+
+```bash
+pip install -r demo/requirements.txt
+streamlit run demo/streamlit_app.py
+```
 
 ## Running on real data
 
@@ -229,6 +238,7 @@ stocksent/
 configs/           synthetic.toml, real.toml
 reports/           tables (md, json, csv) and figures from the runs above
 tests/             alignment, no-lookahead, metrics, backtest, streaming, API
+demo/              Streamlit app for the browser demo
 ```
 
 ## References
